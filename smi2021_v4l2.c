@@ -48,8 +48,8 @@ static int vidioc_querycap(struct file *file, void *priv,
 {
 	struct smi2021 *smi2021 = video_drvdata(file);
 
-	strlcpy(cap->driver, "smi2021", sizeof(cap->driver));
-	strlcpy(cap->card, "smi2021", sizeof(cap->card));
+	strscpy(cap->driver, "smi2021", sizeof(cap->driver));
+	strscpy(cap->card, "smi2021", sizeof(cap->card));
 	usb_make_path(smi2021->udev, cap->bus_info, sizeof(cap->bus_info));
 	cap->device_caps = V4L2_CAP_VIDEO_CAPTURE |
 			   V4L2_CAP_STREAMING |
@@ -66,7 +66,7 @@ static int vidioc_enum_input(struct file *file, void *priv,
 	if (i->index >= smi2021->vid_input_count)
 		return -EINVAL;
 
-	strlcpy(i->name, smi2021->vid_inputs[i->index].name, sizeof(i->name));
+	strscpy(i->name, smi2021->vid_inputs[i->index].name, sizeof(i->name));
 	i->type = V4L2_INPUT_TYPE_CAMERA;
 	i->std = smi2021->vdev.tvnorms;
 	return 0;
@@ -78,7 +78,7 @@ static int vidioc_enum_fmt_vid_cap(struct file *file, void *priv,
 	if (f->index != 0)
 		return -EINVAL;
 
-	strlcpy(f->description, "16 bpp YUY2, 4:2:2, packed",
+	strscpy(f->description, "16 bpp YUY2, 4:2:2, packed",
 					sizeof(f->description));
 	f->pixelformat = V4L2_PIX_FMT_UYVY;
 	return 0;
@@ -277,8 +277,6 @@ static struct vb2_ops smi2021_video_qops = {
 	.buf_queue		= buffer_queue,
 	.start_streaming	= start_streaming,
 	.stop_streaming		= stop_streaming,
-	.wait_prepare		= vb2_ops_wait_prepare,
-	.wait_finish		= vb2_ops_wait_finish,
 };
 
 /* Could possibly use V4L2_STD_ALL */
@@ -347,6 +345,7 @@ int smi2021_vb2_setup(struct smi2021 *smi2021)
 	q->ops = &smi2021_video_qops;
 	q->mem_ops = &vb2_vmalloc_memops;
 	q->timestamp_flags = V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC;
+	q->lock = &smi2021->vb_queue_lock;
 
 	rc = vb2_queue_init(q);
 	if (rc < 0)
@@ -374,9 +373,13 @@ int smi2021_video_register(struct smi2021 *smi2021)
 
 	/* This will be used to set video_device parent */
 	smi2021->vdev.v4l2_dev = &smi2021->v4l2_dev;
+	
+	smi2021->vdev.device_caps = V4L2_CAP_VIDEO_CAPTURE |
+		V4L2_CAP_STREAMING |
+		V4L2_CAP_READWRITE;
 
 	video_set_drvdata(&smi2021->vdev, smi2021);
-	rc = video_register_device(&smi2021->vdev, VFL_TYPE_GRABBER, -1);
+	rc = video_register_device(&smi2021->vdev, VFL_TYPE_VIDEO, -1);
 	if (rc < 0) {
 		dev_err(smi2021->dev, "video_register_device failed (%d)\n",
 									rc);

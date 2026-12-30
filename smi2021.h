@@ -31,6 +31,9 @@
 #ifndef SMI2021_H
 #define SMI2021_H
 
+#include <linux/version.h>
+#include <linux/string.h>
+
 #include <linux/module.h>
 #include <linux/usb.h>
 #include <linux/i2c.h>

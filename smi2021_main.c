@@ -523,10 +523,7 @@ static void copy_video_block(struct smi2021 *smi2021, u8 *p, int size)
 	int pos_in_line = 0;
 	unsigned int offset = 0;
 	u8 *dst;
-	int byte_copied = 0;
 	int can_buf_done = 0;
-
-	mm_segment_t old_fs;
 
 	int start_corr, len_copy;
 	start_corr = 0;
@@ -564,28 +561,8 @@ static void copy_video_block(struct smi2021 *smi2021, u8 *p, int size)
 			can_buf_done = 1;
 		}
 
-		// Issue 12.
-		// Bug in use copy_to_user: sometime size, returned by user_addr_max() is smaller, then already exist pointer to buf from and to - because we
-		// in USER_DS segment.
-		// As result copy_to_user -> access_ok -> user_addr_max == return false and we unable copy data to user space.
-		// In future we can use simple:
-		//  memcpy(dst, p, len_copy);
-		// Because user_addr_max typically eq (~0UL)
-		//
-		// If anybody know more proper way - welcom.
+                memcpy(dst, p, len_copy);
 
-		if (segment_eq(get_fs(), USER_DS)) {
-			//printk_ratelimited(KERN_INFO "smi2021: WARNING !!! Issue 12. We on USER_DS segment. line=%d, buf->pos=%d, len_copy=%d", line, buf->pos, len_copy);
-			old_fs = get_fs();
-			set_fs(KERNEL_DS);
-			byte_copied = copy_to_user((unsigned long *)dst, (unsigned long *)p, (unsigned long )len_copy);
-			set_fs(old_fs);
-		} else {
-			byte_copied = copy_to_user((unsigned long *)dst, (unsigned long *)p, (unsigned long )len_copy);
-		}
-		if (byte_copied) {
-			dev_warn(smi2021->dev, " Failed copy_to_user: USER_DS=%d len_copy=%d, not_copied=%d, line=%d, odd=%d, buf->pos=%d, offset=%d, buf->length=%d FROM=%lu, TO=%lu", segment_eq(get_fs(), USER_DS), len_copy, byte_copied, line, buf->odd, buf->pos, offset, buf->length,  (long unsigned int )p, (long unsigned int )dst);
-		}
 		buf->pos = buf->pos + len_copy;
 	}
 
@@ -1219,7 +1196,7 @@ static int smi2021_usb_probe(struct usb_interface *intf,
 	smi2021->i2c_adap = adap_template;
 
 	smi2021->i2c_adap.algo_data = smi2021;
-	strlcpy(smi2021->i2c_adap.name, "smi2021",
+	strscpy(smi2021->i2c_adap.name, "smi2021",
 				sizeof(smi2021->i2c_adap.name));
 
 	i2c_set_adapdata(&smi2021->i2c_adap, &smi2021->v4l2_dev);
@@ -1250,7 +1227,7 @@ static int smi2021_usb_probe(struct usb_interface *intf,
 		case SAA7113:
 			smi2021->saa7113_info.addr = 0x4a;
 			smi2021->saa7113_info.platform_data = &smi2021->saa7113_platform_data;
-			strlcpy(smi2021->saa7113_info.type, "saa7113",
+			strscpy(smi2021->saa7113_info.type, "saa7113",
 							sizeof(smi2021->saa7113_info.type));
 
 			smi2021->gm7113c_subdev = v4l2_i2c_new_subdev_board(&smi2021->v4l2_dev,
@@ -1261,7 +1238,7 @@ static int smi2021_usb_probe(struct usb_interface *intf,
 		default:
 			smi2021->gm7113c_info.addr = 0x4a;
 			smi2021->gm7113c_info.platform_data = &smi2021->gm7113c_platform_data;
-			strlcpy(smi2021->gm7113c_info.type, "gm7113c",
+			strscpy(smi2021->gm7113c_info.type, "gm7113c",
 							sizeof(smi2021->gm7113c_info.type));
 
 			smi2021->gm7113c_subdev = v4l2_i2c_new_subdev_board(&smi2021->v4l2_dev,
